@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "homepage": "https://usuario.github.io/bj-trainer",
+  "homepage": "https://HorusvsSet.github.io/bj-trainer",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

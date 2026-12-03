@@ -1,0 +1,37 @@
+{
+  "name": "Blackjack Trainer",
+  "short_name": "BJ Trainer",
+  "description": "Entrenador de estrategia básica de Blackjack con reglas configurables",
+  "start_url": "/bj-trainer/",
+  "scope": "/bj-trainer/",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#58a6ff",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["games", "education"],
+  "shortcuts": [
+    {
+      "name": "Práctica General",
+      "short_name": "General",
+      "description": "Mezcla de todas las categorías",
+      "url": "/bj-trainer/",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Tablas de Referencia",
+      "short_name": "Tablas",
+      "description": "Ver estrategia completa",
+      "url": "/bj-trainer/reference",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
+  "prefer_related_applications": false
+}
