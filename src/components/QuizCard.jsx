@@ -1,4 +1,5 @@
 import { useGame } from '../context/GameContext';
+import { useHaptic, useKeyboardShortcuts, usePullToRefreshBlock, useTouchOptimization } from '../hooks/useMobileEnhancements';
 import './QuizCard.css';
 
 const ACTION_BUTTONS = [
@@ -8,6 +9,8 @@ const ACTION_BUTTONS = [
   { key: 'P', label: 'Dividir', short: 'P', color: 'warning' },
   { key: 'R', label: 'Rendirse', short: 'R', color: 'danger' },
 ];
+
+const KEY_MAP = { H: 'H', S: 'S', D: 'D', P: 'P', R: 'R' };
 
 function cardRankToSymbol(rank) {
   const map = { 'J': 'J', 'Q': 'Q', 'K': 'K', 'A': 'A' };
@@ -34,12 +37,18 @@ export default function QuizCard({ category }) {
     settings,
   } = useGame();
 
+  // Mobile enhancements
+  const { hapticLight, hapticMedium, hapticSuccess, hapticError } = useHaptic();
+  useKeyboardShortcuts(true, handleKeyboardAction);
+  usePullToRefreshBlock(true);
+  useTouchOptimization();
+
   const stats = getCategoryStats(category);
 
   // Start quiz on mount or category change
   if (!currentQuiz || currentQuiz.category !== category) {
     startQuiz(category);
-    return null; // Will re-render with quiz
+    return null;
   }
 
   const { playerCards, dealerUpcard, correctAction, description } = currentQuiz;
@@ -48,22 +57,45 @@ export default function QuizCard({ category }) {
 
   const handleAnswer = (action) => {
     if (isAnswered) return;
+
+    // Haptic feedback
+    hapticLight();
+
     const result = submitAnswer(action);
-    if (settings.autoNext && result) {
-      setTimeout(nextQuestion, 1000);
+
+    // Feedback háptico según resultado
+    if (result) {
+      if (result.correct) {
+        hapticSuccess();
+      } else {
+        hapticError();
+      }
+      if (settings.autoNext) {
+        setTimeout(nextQuestion, 1000);
+      }
     }
   };
 
-  const getActionColor = (action) => {
-    const colors = {
-      H: 'primary', S: 'secondary', D: 'success', P: 'warning', R: 'danger',
-      Dh: 'primary', Ds: 'secondary', Rh: 'danger', Rs: 'danger',
-    };
-    return colors[action] || 'secondary';
+  const handleKeyboardAction = (action) => {
+    if (action === 'NEXT') {
+      if (isAnswered) {
+        hapticLight();
+        nextQuestion();
+      }
+      return;
+    }
+    if (action === 'HINT') {
+      hapticLight();
+      setHintVisible(!hintVisible);
+      return;
+    }
+    if (KEY_MAP[action]) {
+      handleAnswer(action);
+    }
   };
 
   return (
-    <div className="quiz-card animate-fade">
+    <div className="quiz-card animate-fade" role="main" aria-label={`Práctica ${category}`}>
       {/* Header with category and stats */}
       <div className="quiz-header">
         <div className="quiz-category">
@@ -72,7 +104,7 @@ export default function QuizCard({ category }) {
           </h2>
           <p className="quiz-description">{description}</p>
         </div>
-        <div className="quiz-stats">
+        <div className="quiz-stats" aria-label="Estadísticas">
           <div className="stat-pill correct">
             <span className="stat-value">{stats.correct}</span>
             <span className="stat-label">Aciertos</span>
@@ -96,23 +128,23 @@ export default function QuizCard({ category }) {
       <div className="cards-display">
         <div className="dealer-card">
           <span className="card-label">Dealer</span>
-          <div className="card-large dealer">
+          <div className="card-large dealer" aria-label={`Carta del dealer: ${dealerUpcard}`}>
             <span className="card-rank">{cardToEmoji({ rank: dealerUpcard })}</span>
-            <span className="card-suit">♠</span>
+            <span className="card-suit" aria-hidden="true">♠</span>
           </div>
         </div>
 
         <div className="player-cards">
           <span className="card-label">Tu mano</span>
-          <div className="cards-row">
+          <div className="cards-row" role="group" aria-label="Tus cartas">
             {playerCards.map((card, i) => (
-              <div key={i} className="card-large player">
+              <div key={i} className="card-large player" aria-label={cardToEmoji(card)}>
                 <span className="card-rank">{cardToEmoji(card)}</span>
-                <span className="card-suit">♥</span>
+                <span className="card-suit" aria-hidden="true">♥</span>
               </div>
             ))}
           </div>
-          <div className="hand-total">
+          <div className="hand-total" aria-live="polite">
             {correctAction.type === 'hard' && `Hard ${correctAction.detail.split(' ')[1]}`}
             {correctAction.type === 'soft' && `Soft ${correctAction.detail.split(' ')[1]}`}
             {correctAction.type === 'split' && correctAction.detail}
@@ -124,25 +156,33 @@ export default function QuizCard({ category }) {
       {/* Hint Button */}
       <button
         className={`hint-btn ${hintVisible ? 'active' : ''}`}
-        onClick={() => setHintVisible(!hintVisible)}
+        onClick={() => {
+          hapticLight();
+          setHintVisible(!hintVisible);
+        }}
         disabled={isAnswered}
+        aria-expanded={hintVisible}
+        aria-controls="hint-box"
       >
-        {hintVisible ? '🙈 Ocultar pista' : '💡 Mostrar pista'}
+        {hintVisible ? '🙈 Ocultar pista' : '💡 Mostrar pista (Shift+H)'}
       </button>
 
       {/* Hint Display */}
       {hintVisible && !isAnswered && (
-        <div className="hint-box">
+        <div id="hint-box" className="hint-box" role="region" aria-label="Pista">
           <strong>Jugada correcta:</strong> {actionToText(correctAction.action)}
           <span className="action-symbol">{actionToSymbol(correctAction.action)}</span>
           <p className="hint-explanation">{getExplanation(correctAction, currentQuiz)}</p>
+          <p className="hint-shortcuts">
+            Atajos: <kbd>H</kbd> Pedir <kbd>S</kbd> Plantarse <kbd>D</kbd> Doblar <kbd>P</kbd> Dividir <kbd>R</kbd> Rendirse
+          </p>
         </div>
       )}
 
       {/* Result Display */}
       {isAnswered && (
-        <div className={`result-box ${isCorrect ? 'correct' : 'incorrect'}`}>
-          <div className="result-icon">
+        <div className={`result-box ${isCorrect ? 'correct' : 'incorrect'}`} role="alert" aria-live="assertive">
+          <div className="result-icon" aria-hidden="true">
             {isCorrect ? '✅' : '❌'}
           </div>
           <div className="result-text">
@@ -155,19 +195,22 @@ export default function QuizCard({ category }) {
                 </>
               )}
             </p>
+            <p className="next-hint"><kbd>Enter</kbd> o <kbd>Espacio</kbd> → Siguiente</p>
           </div>
         </div>
       )}
 
       {/* Action Buttons */}
-      <div className="actions-grid">
+      <div className="actions-grid" role="group" aria-label="Acciones de juego">
         {ACTION_BUTTONS.map(btn => (
           <button
             key={btn.key}
             className={`action-btn ${btn.color} ${isAnswered ? 'disabled' : ''} ${lastAnswer?.action === btn.key ? 'selected' : ''}`}
             onClick={() => handleAnswer(btn.key)}
             disabled={isAnswered}
-            aria-label={btn.label}
+            aria-label={`${btn.label} (${btn.short})`}
+            aria-pressed={lastAnswer?.action === btn.key}
+            tabIndex={isAnswered ? -1 : 0}
           >
             <span className="btn-short">{btn.short}</span>
             <span className="btn-label">{btn.label}</span>
@@ -177,13 +220,20 @@ export default function QuizCard({ category }) {
 
       {/* Next Button */}
       {isAnswered && (
-        <button className="btn btn-primary btn-lg w-full mt-2" onClick={nextQuestion}>
+        <button
+          className="btn btn-primary btn-lg w-full mt-2"
+          onClick={() => {
+            hapticLight();
+            nextQuestion();
+          }}
+          autoFocus
+        >
           Siguiente →
         </button>
       )}
 
       {/* Accuracy Progress */}
-      <div className="accuracy-bar">
+      <div className="accuracy-bar" role="progressbar" aria-valuenow={stats.total > 0 ? Math.round((stats.correct / stats.total) * 100) : 0} aria-valuemin={0} aria-valuemax={100} aria-label="Precisión">
         <div className="accuracy-info">
           <span>Precisión: {stats.total > 0 ? ((stats.correct / stats.total) * 100).toFixed(1) : 0}%</span>
           <span>{stats.correct}/{stats.total}</span>
@@ -195,6 +245,20 @@ export default function QuizCard({ category }) {
           ></div>
         </div>
       </div>
+
+      {/* Keyboard shortcuts legend (mobile) */}
+      <details className="shortcuts-legend" aria-label="Atajos de teclado">
+        <summary>⌨️ Atajos de teclado</summary>
+        <ul>
+          <li><kbd>H</kbd> Pedir (Hit)</li>
+          <li><kbd>S</kbd> Plantarse (Stand)</li>
+          <li><kbd>D</kbd> Doblar (Double)</li>
+          <li><kbd>P</kbd> Dividir (Split)</li>
+          <li><kbd>R</kbd> Rendirse (Surrender)</li>
+          <li><kbd>Enter</kbd> / <kbd>Espacio</kbd> Siguiente pregunta</li>
+          <li><kbd>Shift+H</kbd> Mostrar/ocultar pista</li>
+        </ul>
+      </details>
     </div>
   );
 }
