@@ -9,7 +9,7 @@ import './App.css';
 function App() {
   return (
     <GameProvider>
-      <BrowserRouter>
+      <BrowserRouter basename="/bj-trainer">
         <Layout>
           <Routes>
             <Route path="/" element={<CategoryPage category="general" />} />
